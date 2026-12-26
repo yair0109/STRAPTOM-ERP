@@ -1,0 +1,6 @@
+{
+  "appId": "com.straptom.erp",
+  "appName": "STRAPTOM ERP",
+  "webDir": "www",
+  "android": { "adjustMarginsForEdgeToEdge": "auto" }
+}
