@@ -265,6 +265,31 @@
   .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
   .modal-head h3 { font-size: 16px; font-weight: 800; color: var(--navy); }
   .close-btn { background: #f1f5f9; border: none; width: 30px; height: 30px; border-radius: 8px; font-weight: 800; cursor: pointer; }
+.pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0}
+.pos-item{min-height:88px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;font:inherit;color:var(--text)}
+.pos-item b{display:block;color:var(--emerald);font-size:15px}
+.pos-item:disabled{opacity:.45}
+.pos-line{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+.pos-line span{flex:1}
+.pos-line button{width:44px;height:44px;border:1px solid var(--border);border-radius:10px;background:#f8fafc;font-size:20px}
+@media (max-width:767px){
+ main{padding-bottom:90px}
+ nav.tabs{position:fixed;top:auto;bottom:0;left:0;right:0;border-top:1px solid var(--border);border-bottom:0}
+ .tab-btn,.btn,.subtab{min-height:44px}
+ input,select{min-height:46px;font-size:16px!important}
+ #modal-backdrop{align-items:flex-end;padding:0}
+ #modal-box{max-width:none;border-radius:18px 18px 0 0}
+ .close-btn{width:44px;height:44px}
+ #toast{bottom:84px!important}
+ table,tbody,tr,td{display:block;width:100%;min-width:0!important;white-space:normal!important}
+ thead{display:none}
+ tr{border:1px solid var(--border);border-radius:12px;margin-bottom:8px;padding:6px 10px}
+ td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right!important;border:0!important;padding:5px 0!important}
+ td::before{content:attr(data-l);color:var(--muted);font-weight:600;text-align:left}
+}
+#view-caja input,#view-caja select{width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+#cj-count{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+#view-msg input,#view-msg textarea{width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;font:inherit}
 </style>
 </head>
 <body>
@@ -282,6 +307,9 @@
 
 <nav class="tabs" id="main-tabs">
   <button class="tab-btn active" onclick="goTab('dashboard')" data-tab="dashboard">Resumen</button>
+  <button class="tab-btn" onclick="goTab('pos')" data-tab="pos">Vender</button>
+  <button class="tab-btn" onclick="goTab('caja')" data-tab="caja">Caja</button>
+  <button class="tab-btn" onclick="goTab('msg')" data-tab="msg">Mensajes</button>
   <button class="tab-btn" onclick="goTab('inventory')" data-tab="inventory">1. Inventarios <span class="tab-badge" id="bdg-low" style="display:none">0</span></button>
   <button class="tab-btn" onclick="goTab('sales')" data-tab="sales">2. Ventas</button>
   <button class="tab-btn" onclick="goTab('arap')" data-tab="arap">3. CxC / CxP <span class="tab-badge" id="bdg-ov" style="display:none">0</span></button>
@@ -291,8 +319,78 @@
 </nav>
 
 <main>
+  <section id="view-msg" class="view">
+    <div class="card mb-12">
+      <div class="card-title">Datos para los mensajes</div>
+      <label>Horario</label><input id="ms-hours" onchange="saveMsg('hours', this.value)">
+      <label>WhatsApp del cliente (opcional)</label><input type="tel" id="ms-phone" placeholder="8888 8888">
+      <small>En los textos puedes usar {negocio} y {horario}.</small>
+    </div>
+    <div class="card mb-12">
+      <div class="card-title">Bot automático de WhatsApp</div>
+      <p id="bot-st" class="mb-12"></p>
+      <button class="btn btn-navy btn-sm mb-12" onclick="Bot() ? Bot().openSettings() : toast('Solo en el APK.')">Dar permiso</button>
+      <label><input type="checkbox" id="bot-on" style="width:auto;min-height:0" onchange="saveMsg('botOn', this.checked)"> Bot encendido</label>
+      <label>Palabras que envían la lista de precios</label><input id="bot-price" onchange="saveMsg('priceKeys', this.value)">
+      <label>Si no coincide ninguna palabra (vacío: no responde)</label><textarea id="bot-fb" rows="3" onchange="saveMsg('fallback', this.value)"></textarea>
+    </div>
+    <div id="ms-list"></div>
+    <button class="btn btn-navy btn-block mb-12" onclick="addMsg()">+ Nuevo mensaje</button>
+    <div class="card mb-12">
+      <div class="card-title">Lista de precios del inventario</div>
+      <button class="btn btn-emerald btn-sm" onclick="sendWa(priceList())">Enviar</button>
+      <button class="btn btn-outline btn-sm" onclick="copyText(priceList())">Copiar</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Recordatorios de cobro</div>
+      <textarea id="ms-due" rows="3" onchange="saveMsg('due', this.value)"></textarea>
+      <small>Puedes usar {cliente}, {monto} y {vence}.</small>
+      <div id="ms-ar"></div>
+    </div>
+  </section>
+  <section id="view-caja" class="view">
+    <div class="card mb-12" id="cj-open">
+      <div class="card-title">Abrir caja</div>
+      <label>Cajero</label><select id="cj-emp"></select>
+      <label>Fondo inicial</label><input type="number" min="0" inputmode="numeric" id="cj-fund">
+      <button class="btn btn-emerald btn-block" onclick="openShift()">Abrir caja</button>
+    </div>
+    <div id="cj-active">
+      <div class="card mb-12" id="cj-sum"></div>
+      <div class="card mb-12">
+        <div class="card-title">Entrada o salida de efectivo</div>
+        <input type="number" min="0" inputmode="numeric" id="cj-amt" placeholder="Monto">
+        <input id="cj-note" placeholder="Motivo (gasto, abono, retiro)">
+        <button class="btn btn-emerald btn-sm" onclick="cashMove(1)">Entrada</button>
+        <button class="btn btn-amber btn-sm" onclick="cashMove(-1)">Salida</button>
+      </div>
+      <div class="card mb-12">
+        <div class="card-title">Arqueo: cuántos billetes y monedas hay</div>
+        <div id="cj-count"></div>
+        <div id="cj-diff" class="mb-12"></div>
+        <button class="btn btn-navy btn-block" onclick="askClose()">Cerrar turno (corte Z)</button>
+      </div>
+    </div>
+    <div class="card"><div class="card-title">Cierres anteriores</div><div id="cj-hist"></div></div>
+  </section>
+  <section id="view-pos" class="view">
+    <div class="card mb-12" id="pos-day"></div>
+    <input type="search" id="pos-q" placeholder="Buscar o escanear código" oninput="renderPos()" onkeydown="posScan(event)" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:10px">
+    <div class="pos-grid" id="pos-grid"></div>
+    <div class="card">
+      <div class="card-title">Carrito</div>
+      <div id="pos-cart" class="mb-12"></div>
+      <div class="form-row">
+        <div><label>Empleado</label><select id="pos-emp"></select></div>
+        <div><label>Pago</label><select id="pos-method" onchange="renderPos()"><option>Efectivo</option><option>SINPE Móvil</option><option>Tarjeta</option><option>Transferencia</option></select></div>
+      </div>
+      <div id="pos-cashbox" class="mb-12"><label>Paga con</label><input type="number" id="pos-cash" inputmode="decimal" oninput="posChange()" style="width:100%"><div id="pos-change"></div></div>
+      <button class="btn btn-emerald btn-block" id="pos-pay" onclick="posCheckout()">Cobrar</button>
+    </div>
+  </section>
   <!-- ========== DASHBOARD ========== -->
   <section id="view-dashboard" class="view active">
+    <div class="card mb-12" id="exp-list"></div>
     <div class="grid grid-4 mb-12" id="dash-kpis"></div>
     <div class="grid grid-md-3">
       <div class="card">
@@ -569,7 +667,7 @@
 const KEY = 'STRAPTOM_APK_V1';
 let arapTab = 'ar';
 
-const todayISO = () => new Date().toISOString().split('T')[0];
+const todayISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0];
 const fmtDate = (iso) => {
   if (!iso || iso.length < 10) return '-';
   const p = iso.split('-');
@@ -645,7 +743,31 @@ let state = (function () {
   return init;
 })();
 
+const expired = p => (p.lots || []).reduce((t, l) => t + (l.exp < todayISO() ? l.qty : 0), 0);
+
+function unitPrice(p, q) {
+  let v = p.price;
+  if (p.whPrice > 0 && p.whMin > 0 && q >= p.whMin) v = p.whPrice;
+  if (p.disc > 0 && (!p.discEnd || p.discEnd >= todayISO())) v = Math.min(v, p.price * (1 - p.disc / 100));
+  return Math.round(v * 100) / 100;
+}
+
+function fefo() {
+  state.products.forEach(p => {
+    if (!p.lots) return;
+    p.lots.sort((a, b) => a.exp.localeCompare(b.exp));
+    let extra = p.lots.reduce((t, l) => t + l.qty, 0) - p.stock;
+    while (extra > 0 && p.lots.length) {
+      const n = Math.min(extra, p.lots[0].qty);
+      p.lots[0].qty -= n; extra -= n;
+      if (!p.lots[0].qty) p.lots.shift();
+    }
+  });
+}
+
 function persist() {
+  fefo();
+  syncBot();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
   updateChrome();
 }
@@ -729,8 +851,269 @@ function updateChrome() {
   bOv.style.display = ov ? 'inline-block' : 'none';
 }
 
+let cart = {};
+const $ = id => document.getElementById(id);
+const posTotal = () => Object.entries(cart).reduce((t, [id, q]) => t + lineTotal(state.products.find(p => p.id === id), q), 0);
+const lineTotal = (p, q) => p ? unitPrice(p, q) * q : 0;
+
+function renderPos() {
+  for (const id in cart) {
+    const p = state.products.find(x => x.id === id);
+    if (!p || p.stock < 1) delete cart[id];
+    else cart[id] = Math.min(cart[id], p.stock);
+  }
+  const term = $('pos-q').value.toLowerCase();
+  $('pos-grid').innerHTML = state.products.filter(p => (p.name + ' ' + (p.code || '')).toLowerCase().includes(term)).map(p => {
+    const left = p.stock - (cart[p.id] || 0);
+    return `<button class="pos-item" onclick="posAdd('${p.id}',1)" ${left < 1 ? 'disabled' : ''}>${p.name}<b>${money(unitPrice(p, 1))}</b><small>${expired(p) ? 'Hay vencidos' : (unitPrice(p, 1) < p.price ? 'Oferta, quedan ' : 'Quedan ') + left}</small></button>`;
+  }).join('') || '<div class="empty">No hay productos.</div>';
+  $('pos-cart').innerHTML = Object.entries(cart).map(([id, q]) => {
+    const p = state.products.find(x => x.id === id);
+    return `<div class="pos-line"><span>${p.name}<br><b>${money(lineTotal(p, q))}</b></span><button onclick="posAdd('${id}',-1)">−</button>${q}<button onclick="posAdd('${id}',1)">+</button></div>`;
+  }).join('') || '<div class="empty">Toca un producto para agregarlo.</div>';
+  const emp = $('pos-emp').value;
+  $('pos-emp').innerHTML = state.employees.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  if (state.employees.some(e => e.id === emp)) $('pos-emp').value = emp;
+  $('pos-cashbox').style.display = $('pos-method').value === 'Efectivo' ? '' : 'none';
+  $('pos-pay').textContent = 'Cobrar ' + money(posTotal());
+  const by = {};
+  state.sales.filter(x => x.date === todayISO()).forEach(x => by[x.method] = (by[x.method] || 0) + x.revenue);
+  $('pos-day').innerHTML = `<div class="statement-row"><b>Vendido hoy</b><b>${money(Object.values(by).reduce((a, b) => a + b, 0))}</b></div>` +
+    Object.entries(by).map(([m, v]) => `<div class="statement-row"><span>${m}</span><span>${money(v)}</span></div>`).join('');
+  posChange();
+}
+
+function posChange() {
+  const paid = parseFloat($('pos-cash').value);
+  $('pos-change').textContent = paid ? (paid >= posTotal() ? 'Vuelto: ' + money(paid - posTotal()) : 'Falta: ' + money(posTotal() - paid)) : '';
+}
+
+function posAdd(id, d) {
+  const p = state.products.find(x => x.id === id);
+  if (d > 0 && expired(p)) return toast('Hay unidades vencidas: sáquelas con una Salida.');
+  cart[id] = Math.min((cart[id] || 0) + d, p.stock);
+  if (cart[id] < 1) delete cart[id];
+  renderPos();
+}
+
+function posCheckout() {
+  const emp = state.employees.find(x => x.id === $('pos-emp').value);
+  const items = Object.entries(cart);
+  if (!items.length) return toast('El carrito está vacío.');
+  if (items.some(([id]) => expired(state.products.find(x => x.id === id)))) return toast('Hay productos vencidos en el carrito.');
+  if (!emp) return toast('Agregue un empleado en Asistencia.');
+  const method = $('pos-method').value, paid = parseFloat($('pos-cash').value);
+  if (method === 'Efectivo' && !state.shift) return toast('Abra la caja antes de cobrar en efectivo.');
+  if (method === 'Efectivo' && paid < posTotal()) return toast('El pago no alcanza.');
+  const ticket = uid('t'), date = todayISO();
+  let first;
+  items.forEach(([id, q], i) => {
+    const p = state.products.find(x => x.id === id), revenue = lineTotal(p, q), cost = p.cost * q, sid = uid('s') + i;
+    first = first || sid;
+    p.stock -= q;
+    state.sales.push({ id: sid, ticket, date, productId: id, productName: p.name, qty: q, empName: emp.name, method, revenue, cost, profit: revenue - cost });
+    state.movements.push({ id: uid('m') + i, date, type: 'salida', productName: p.name, qty: q, note: 'Venta: ' + emp.name });
+  });
+  cart = {}; $('pos-cash').value = '';
+  persist(); renderAll(); openReceipt(first);
+}
+
+const DEN = [50000, 20000, 10000, 5000, 2000, 1000, 500, 100, 50, 25, 10, 5];
+const row = (a, b) => `<div class="statement-row"><span>${a}</span><b>${b}</b></div>`;
+const diffText = d => d === 0 ? 'Cuadra' : d > 0 ? 'Sobrante ' + money(d) : 'Faltante ' + money(-d);
+
+function shiftData() {
+  const t = state.shift, by = {};
+  state.sales.filter(x => Number(String(x.id).split('_')[1]) >= t.ts).forEach(x => by[x.method] = (by[x.method] || 0) + x.revenue);
+  const inn = t.moves.reduce((a, m) => a + (m.amt > 0 ? m.amt : 0), 0);
+  const out = t.moves.reduce((a, m) => a - (m.amt < 0 ? m.amt : 0), 0);
+  const expected = t.fund + (by.Efectivo || 0) + inn - out;
+  const counted = [...document.querySelectorAll('[data-den]')].reduce((a, i) => a + i.dataset.den * (parseInt(i.value, 10) || 0), 0);
+  return { by, inn, out, expected, counted, diff: Math.round((counted - expected) * 100) / 100 };
+}
+
+function cajaDiff() {
+  const d = shiftData();
+  $('cj-diff').innerHTML = row('Contado', money(d.counted)) + row('Resultado', diffText(d.diff));
+}
+
+function renderCaja() {
+  if (!$('cj-count').innerHTML) $('cj-count').innerHTML = DEN.map(d => `<label>${money(d)}<input type="number" min="0" inputmode="numeric" data-den="${d}" oninput="cajaDiff()"></label>`).join('');
+  const emp = $('cj-emp').value;
+  $('cj-emp').innerHTML = state.employees.map(e => `<option value="${e.id}">${e.name}</option>`).join('');
+  if (state.employees.some(e => e.id === emp)) $('cj-emp').value = emp;
+  const t = state.shift;
+  $('cj-open').style.display = t ? 'none' : '';
+  $('cj-active').style.display = t ? '' : 'none';
+  if (t) {
+    const d = shiftData();
+    $('cj-sum').innerHTML = `<div class="card-title">Turno de ${t.emp}</div>` + row('Fondo inicial', money(t.fund)) +
+      row('Ventas en efectivo', money(d.by.Efectivo || 0)) + row('Entradas', money(d.inn)) + row('Salidas', money(d.out)) + row('Debe haber en caja', money(d.expected));
+    cajaDiff();
+  }
+  $('cj-hist').innerHTML = (state.closes || []).map((z, i) => `<div class="statement-row"><span>Z ${z.n}, ${new Date(z.end).toLocaleDateString('es-CR')}<br>${diffText(z.diff)}</span><button class="btn btn-outline btn-sm" onclick="showZ(${i})">Ver</button></div>`).reverse().join('') || '<div class="empty">Todavía no hay cierres.</div>';
+}
+
+function openShift() {
+  const e = state.employees.find(x => x.id === $('cj-emp').value), fund = parseFloat($('cj-fund').value);
+  if (!e) return toast('Agregue un empleado en Asistencia.');
+  if (!(fund >= 0)) return toast('Escriba el fondo inicial.');
+  state.shift = { ts: Date.now(), emp: e.name, fund, moves: [] };
+  $('cj-fund').value = '';
+  persist(); renderAll(); toast('Caja abierta.');
+}
+
+function cashMove(sign) {
+  const amt = parseFloat($('cj-amt').value), note = $('cj-note').value.trim();
+  if (!(amt > 0) || !note) return toast('Escriba monto y motivo.');
+  state.shift.moves.push({ amt: amt * sign, note });
+  $('cj-amt').value = $('cj-note').value = '';
+  persist(); renderAll(); toast('Movimiento guardado.');
+}
+
+function askClose() {
+  const d = shiftData();
+  openModal('Cerrar turno', row('Debe haber', money(d.expected)) + row('Contado', money(d.counted)) + row('Resultado', diffText(d.diff)) +
+    '<p style="margin:10px 0">Después de cerrar no se puede modificar.</p><button class="btn btn-rose btn-block" onclick="closeShift()">Confirmar cierre</button>');
+}
+
+function closeShift() {
+  if (!state.shift) return;
+  state.closes = state.closes || [];
+  state.closes.push({ n: state.closes.length + 1, ...state.shift, end: Date.now(), ...shiftData() });
+  state.shift = null;
+  document.querySelectorAll('[data-den]').forEach(i => i.value = '');
+  persist(); renderAll(); showZ(state.closes.length - 1);
+}
+
+function zText(z) {
+  const when = t => new Date(t).toLocaleString('es-CR');
+  return [
+    '*' + state.settings.companyName + '*', 'Corte Z N.º ' + z.n, 'Cajero: ' + z.emp, 'Apertura: ' + when(z.ts), 'Cierre: ' + when(z.end), '',
+    'Fondo inicial: ' + money(z.fund),
+    ...Object.entries(z.by).map(([m, v]) => 'Ventas ' + m + ': ' + money(v)),
+    ...z.moves.map(m => (m.amt > 0 ? 'Entrada: ' : 'Salida: ') + money(Math.abs(m.amt)) + ' (' + m.note + ')'),
+    'Efectivo esperado: ' + money(z.expected), 'Efectivo contado: ' + money(z.counted), '*' + diffText(z.diff) + '*'
+  ].join('\n');
+}
+
+function showZ(i) {
+  openModal('Corte Z', `<pre id="z-text" style="white-space:pre-wrap;font-family:inherit;margin-bottom:10px"></pre><button class="btn btn-emerald btn-block" onclick="window.open('https://wa.me/?text=' + encodeURIComponent(zText(state.closes[${i}])), '_blank')">Enviar por WhatsApp</button>`);
+  $('z-text').textContent = zText(state.closes[i]);
+}
+
+function posScan(e) {
+  if (e.key !== 'Enter') return;
+  const v = e.target.value.trim(), p = state.products.find(x => x.code === v);
+  if (!v) return;
+  if (!p) return toast('Código no encontrado.');
+  if (p.stock - (cart[p.id] || 0) < 1) return toast('Sin stock.');
+  e.target.value = '';
+  posAdd(p.id, 1);
+}
+
+function scanSelect(e) {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const p = state.products.find(x => x.code === e.target.value.trim());
+  if (!p) return toast('Código no encontrado.');
+  $('mm-p').value = p.id;
+  e.target.value = '';
+}
+
+function renderExpiry() {
+  const lim = new Date(); lim.setDate(lim.getDate() + 30);
+  const max = lim.toISOString().split('T')[0];
+  const list = state.products.flatMap(p => (p.lots || []).filter(l => l.exp <= max).map(l => ({ ...l, name: p.name }))).sort((a, b) => a.exp.localeCompare(b.exp));
+  $('exp-list').style.display = list.length ? '' : 'none';
+  $('exp-list').innerHTML = '<div class="card-title">Vencidos o por vencer en 30 días</div>' +
+    list.map(l => row(l.name + ' (' + l.qty + ')', (l.exp < todayISO() ? 'Vencido ' : 'Vence ') + fmtDate(l.exp))).join('');
+}
+
+function msgData() {
+  return state.msg = state.msg || {
+    hours: 'Lunes a sábado, 8 a. m. a 6 p. m.',
+    due: 'Hola {cliente}, le recordamos que tiene un saldo de {monto} con {negocio}, con vencimiento el {vence}. ¡Gracias!',
+    list: [
+      { title: 'Saludo', text: '¡Hola! Gracias por escribir a {negocio}. ¿En qué le podemos ayudar?' },
+      { title: 'Fuera de horario', text: 'Gracias por escribir a {negocio}. Nuestro horario es: {horario}. Le respondemos apenas abramos.' },
+      { title: 'Formas de pago', text: 'Aceptamos efectivo, SINPE Móvil, tarjeta y transferencia.' }
+    ]
+  };
+}
+
+const fill = t => t.replaceAll('{negocio}', () => state.settings.companyName).replaceAll('{horario}', () => msgData().hours);
+
+function renderMsg() {
+  const m = msgData();
+  $('ms-hours').value = m.hours;
+  $('ms-due').value = m.due;
+  $('ms-list').innerHTML = m.list.map((x, i) => `<div class="card mb-12"><input id="ms-t${i}" onchange="editMsg(${i},'title',this.value)"><input id="ms-k${i}" placeholder="Palabras clave del bot, separadas por coma" onchange="editMsg(${i},'keys',this.value)"><textarea id="ms-x${i}" rows="3" onchange="editMsg(${i},'text',this.value)"></textarea>
+    <button class="btn btn-emerald btn-sm" onclick="sendWa(fill(msgData().list[${i}].text))">Enviar</button>
+    <button class="btn btn-outline btn-sm" onclick="copyText(fill(msgData().list[${i}].text))">Copiar</button>
+    <button class="btn btn-rose btn-sm" onclick="delMsg(${i})">Eliminar</button></div>`).join('');
+  m.list.forEach((x, i) => { $('ms-t' + i).value = x.title; $('ms-x' + i).value = x.text; $('ms-k' + i).value = x.keys || ''; });
+  renderBot();
+  $('ms-ar').innerHTML = state.ar.filter(a => a.total > a.paid).map(a => `<div class="statement-row"><span>${a.entity}<br><b>${money(a.total - a.paid)}</b></span><button class="btn btn-emerald btn-sm" onclick="remind('${a.id}')">Recordar</button></div>`).join('') || '<div class="empty">No hay cuentas pendientes.</div>';
+}
+
+function saveMsg(key, value) { msgData()[key] = value; persist(); toast('Guardado.'); }
+function editMsg(i, key, value) { msgData().list[i][key] = value; persist(); toast('Guardado.'); }
+function addMsg() { msgData().list.push({ title: 'Nuevo mensaje', text: '' }); persist(); renderMsg(); }
+
+function delMsg(i) {
+  openModal('Eliminar mensaje', `<button class="btn btn-rose btn-block" onclick="msgData().list.splice(${i},1);persist();closeModal();renderMsg()">Confirmar</button>`);
+}
+
+function sendWa(text, phone = $('ms-phone').value) {
+  if (!text.trim()) return toast('El mensaje está vacío.');
+  let n = phone.replace(/\D/g, '');
+  if (n.length === 8) n = '506' + n;
+  window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank');
+}
+
+function copyText(text) {
+  const t = document.createElement('textarea');
+  t.value = text; document.body.appendChild(t); t.select();
+  document.execCommand('copy'); t.remove(); toast('Copiado.');
+}
+
+function priceList() {
+  const items = state.products.filter(p => p.stock > expired(p));
+  return ['*Precios de ' + state.settings.companyName + '*', ...items.map(p => '• ' + p.name + ': ' + money(unitPrice(p, 1)))].join('\n');
+}
+
+function remind(id) {
+  const a = state.ar.find(x => x.id === id);
+  sendWa(fill(msgData().due).replaceAll('{cliente}', () => a.entity).replaceAll('{monto}', money(a.total - a.paid)).replaceAll('{vence}', fmtDate(a.dueDate)), '');
+}
+
+const Bot = () => window.Capacitor?.Plugins?.Bot;
+
+function syncBot() {
+  if (!Bot()) return;
+  const m = msgData();
+  m.priceKeys ??= 'precio, cuanto';
+  m.fallback ??= 'Gracias por escribir a {negocio}. En un momento le atendemos.';
+  const rules = m.list.filter(x => x.keys).map(x => ({ keys: x.keys, text: fill(x.text) }));
+  rules.push({ keys: m.priceKeys, text: priceList() });
+  Bot().save({ cfg: JSON.stringify({ on: !!m.botOn, rules, fallback: fill(m.fallback) }) });
+}
+
+async function renderBot() {
+  const m = msgData();
+  $('bot-on').checked = !!m.botOn;
+  $('bot-price').value = m.priceKeys ?? 'precio, cuanto';
+  $('bot-fb').value = m.fallback ?? 'Gracias por escribir a {negocio}. En un momento le atendemos.';
+  $('bot-st').textContent = !Bot() ? 'Solo funciona en el APK nuevo.' : (await Bot().status()).access ? 'Permiso concedido.' : 'Falta dar permiso.';
+}
+
 function renderAll() {
   updateChrome();
+  renderPos();
+  renderCaja();
+  renderExpiry();
+  renderMsg();
   renderDashboard();
   renderInventory();
   renderSales();
@@ -834,6 +1217,7 @@ function openProductModal(id) {
         <div><label>Categoría</label><input id="mp-cat" required value="${p.category}"></div>
       </div>
       <div class="form-group"><label>Nombre</label><input id="mp-name" required value="${p.name}"></div>
+      <div class="form-group"><label>Código de barras</label><input id="mp-code" value="${p.code || ''}" onkeydown="if(event.key==='Enter')event.preventDefault()"></div>
       <div class="form-row">
         <div><label>Compra</label><input id="mp-cost" type="number" step="0.01" min="0" required value="${p.cost}"></div>
         <div><label>Venta</label><input id="mp-price" type="number" step="0.01" min="0" required value="${p.price}"></div>
@@ -842,6 +1226,15 @@ function openProductModal(id) {
         <div><label>Stock</label><input id="mp-stock" type="number" min="0" required value="${p.stock}"></div>
         <div><label>Stock Mín.</label><input id="mp-min" type="number" min="0" required value="${p.minStock}"></div>
       </div>
+      <div class="form-row">
+        <div><label>Precio mayorista</label><input id="mp-wh" type="number" step="0.01" min="0" value="${p.whPrice || ''}"></div>
+        <div><label>Desde cuántas</label><input id="mp-whmin" type="number" min="1" value="${p.whMin || ''}"></div>
+      </div>
+      <div class="form-row">
+        <div><label>Descuento %</label><input id="mp-disc" type="number" min="0" max="100" value="${p.disc || ''}"></div>
+        <div><label>Descuento hasta</label><input id="mp-dend" type="date" value="${p.discEnd || ''}"></div>
+      </div>
+      <div class="form-group"><label>Vencimiento del stock sin fecha</label><input id="mp-exp" type="date"></div>
       <button type="submit" class="btn btn-primary btn-block">Guardar Producto</button>
     </form>
   `);
@@ -853,12 +1246,17 @@ function saveProduct(e, id) {
     id: id || uid('p'),
     sku: document.getElementById('mp-sku').value.trim(),
     name: document.getElementById('mp-name').value.trim(),
+    code: document.getElementById('mp-code').value.trim(),
     category: document.getElementById('mp-cat').value.trim(),
     cost: parseFloat(document.getElementById('mp-cost').value) || 0,
     price: parseFloat(document.getElementById('mp-price').value) || 0,
     stock: parseInt(document.getElementById('mp-stock').value, 10) || 0,
     minStock: parseInt(document.getElementById('mp-min').value, 10) || 0
   };
+  Object.assign(obj, { whPrice: +$('mp-wh').value || 0, whMin: +$('mp-whmin').value || 0, disc: Math.min(100, +$('mp-disc').value || 0), discEnd: $('mp-dend').value });
+  obj.lots = state.products.find(x => x.id === id)?.lots || [];
+  const free = obj.stock - obj.lots.reduce((t, l) => t + l.qty, 0);
+  if ($('mp-exp').value && free > 0) obj.lots.push({ exp: $('mp-exp').value, qty: free });
   if (id) {
     const i = state.products.findIndex(x => x.id === id);
     if (i > -1) state.products[i] = obj;
@@ -877,10 +1275,12 @@ function openMovementModal(type) {
   if (!state.products.length) return toast('Agregue un producto primero.');
   openModal(type === 'entrada' ? 'Entrada de Mercancía' : 'Salida de Mercancía', `
     <form onsubmit="saveMovement(event,'${type}')">
+      <div class="form-group"><label>Código (lector)</label><input onkeydown="scanSelect(event)"></div>
       <div class="form-group"><label>Producto</label>
         <select id="mm-p">${state.products.map(p => `<option value="${p.id}">${p.name} (Stock: ${p.stock})</option>`).join('')}</select>
       </div>
       <div class="form-group"><label>Cantidad</label><input id="mm-q" type="number" min="1" value="1" required></div>
+      ${type === 'entrada' ? '<div class="form-group"><label>Vence (opcional)</label><input id="mm-x" type="date"></div>' : ''}
       <div class="form-group"><label>Motivo / Nota</label><input id="mm-n" placeholder="Ej. Compra proveedor"></div>
       <button type="submit" class="btn ${type === 'entrada' ? 'btn-emerald' : 'btn-amber'} btn-block">Registrar</button>
     </form>
@@ -893,6 +1293,8 @@ function saveMovement(e, type) {
   const q = parseInt(document.getElementById('mm-q').value, 10);
   if (type === 'salida' && q > p.stock) return toast('Stock insuficiente.');
   p.stock += type === 'entrada' ? q : -q;
+  const exp = document.getElementById('mm-x')?.value;
+  if (type === 'entrada' && exp) (p.lots = p.lots || []).push({ exp, qty: q });
   state.movements.push({ id: uid('m'), date: todayISO(), type, productName: p.name, qty: q, note: document.getElementById('mm-n').value.trim() });
   persist(); closeModal(); renderAll(); toast('Movimiento registrado.');
 }
@@ -903,7 +1305,7 @@ function updateSalePreview() {
   const q = parseInt(document.getElementById('sale-qty').value, 10) || 0;
   const el = document.getElementById('sale-preview');
   if (!p) { el.textContent = 'Sin productos en inventario.'; return; }
-  el.innerHTML = `Disponible: <b>${p.stock}</b> • Total: <b style="color:var(--emerald)">${money(p.price * q)}</b> • Ganancia: <b>${money((p.price - p.cost) * q)}</b>`;
+  el.innerHTML = `Disponible: <b>${p.stock}</b> • Total: <b style="color:var(--emerald)">${money(unitPrice(p, q) * q)}</b> • Ganancia: <b>${money((unitPrice(p, q) - p.cost) * q)}</b>`;
 }
 
 function renderSales() {
@@ -926,7 +1328,7 @@ function renderSales() {
 
   document.getElementById('sales-tbody').innerHTML = state.sales.length
     ? [...state.sales].reverse().map(s => `<tr>
-        <td>${fmtDate(s.date)}</td><td><b>${s.productName}</b></td><td class="text-center">${s.qty}</td>
+        <td>${fmtDate(s.date)}<br><button class="btn btn-outline btn-sm" onclick="openReceipt('${s.id}')">Recibo</button></td><td><b>${s.productName}</b></td><td class="text-center">${s.qty}</td>
         <td>${s.empName}</td><td><span class="badge badge-slate">${s.method}</span></td>
         <td class="text-right">${money(s.revenue)}</td><td class="text-right">${money(s.cost)}</td>
         <td class="text-right"><b>${money(s.profit)}</b></td>
@@ -958,11 +1360,52 @@ function saveSale(e) {
   const q = parseInt(document.getElementById('sale-qty').value, 10);
   if (!p || !emp) return toast('Verifique producto y empleado.');
   if (q > p.stock) return toast('Stock insuficiente en inventario.');
+  if (expired(p)) return toast('Hay unidades vencidas: sáquelas con una Salida.');
   p.stock -= q;
-  const rev = p.price * q, cost = p.cost * q, dt = document.getElementById('sale-date').value;
+  const rev = unitPrice(p, q) * q, cost = p.cost * q, dt = document.getElementById('sale-date').value;
   state.sales.push({ id: uid('s'), date: dt, productId: p.id, productName: p.name, qty: q, empName: emp.name, method: document.getElementById('sale-method').value, revenue: rev, cost, profit: rev - cost });
   state.movements.push({ id: uid('m'), date: dt, type: 'salida', productName: p.name, qty: q, note: 'Venta: ' + emp.name });
   persist(); renderAll(); toast('Venta registrada.');
+  openReceipt(state.sales[state.sales.length - 1].id);
+}
+
+function receiptText(s) {
+  const c = state.settings;
+  const items = s.ticket ? state.sales.filter(x => x.ticket === s.ticket) : [s];
+  return [
+    '*' + (c.companyName || 'STRAPTOM ERP') + '*',
+    c.taxId ? 'Cédula: ' + c.taxId : null,
+    'Recibo N.º ' + String((s.ticket || s.id).split('_')[1] || s.id).slice(-6),
+    'Fecha: ' + fmtDate(s.date),
+    '',
+    ...items.map(x => x.qty + ' x ' + x.productName + ': ' + money(x.revenue)),
+    '*Total: ' + money(items.reduce((t, x) => t + x.revenue, 0)) + '*',
+    'Pago: ' + s.method,
+    'Atendió: ' + s.empName,
+    '',
+    '¡Gracias por su compra!',
+    'Este recibo no es una factura electrónica.'
+  ].filter(l => l !== null).join('\n');
+}
+
+function openReceipt(id) {
+  const s = state.sales.find(x => x.id === id);
+  if (!s) return;
+  openModal('Recibo de venta', `
+    <pre id="rc-text" style="white-space:pre-wrap;font-family:inherit;font-size:13px;background:#f8fafc;color:#0f172a;padding:12px;border-radius:10px;"></pre>
+    <label>WhatsApp del cliente (opcional)</label>
+    <input type="tel" id="rc-phone" inputmode="tel" placeholder="8888 8888">
+    <button class="btn btn-emerald btn-block" style="margin-top:10px" onclick="sendReceipt('${s.id}')">Enviar por WhatsApp</button>
+  `);
+  document.getElementById('rc-text').textContent = receiptText(s);
+}
+
+function sendReceipt(id) {
+  const s = state.sales.find(x => x.id === id);
+  if (!s) return;
+  let n = document.getElementById('rc-phone').value.replace(/\D/g, '');
+  if (n.length === 8) n = '506' + n;
+  window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(receiptText(s)), '_blank');
 }
 
 // ========== 3. AR / AP ==========
@@ -1253,7 +1696,12 @@ function restoreFromJSON() {
   }
 }
 
+new MutationObserver(() => document.querySelectorAll('table').forEach(t => {
+  const h = [...t.querySelectorAll('thead th')].map(x => x.textContent);
+  t.querySelectorAll('tbody tr').forEach(r => [...r.children].forEach((c, n) => { if (c.colSpan === 1) c.dataset.l = h[n] || ''; }));
+})).observe(document.querySelector('main'), { childList: true, subtree: true });
 renderAll();
+syncBot();
 </script>
 </body>
 </html>
